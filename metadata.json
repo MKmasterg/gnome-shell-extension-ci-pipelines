@@ -1,8 +1,8 @@
 {
     "uuid": "gitlab-mr-pipelines@salehmollazadeh",
-    "name": "GitLab MR Pipelines",
-    "description": "Pipeline and job status for your recent GitLab merge requests, including post-merge pipelines on the target branch.",
+    "name": "CI Pipelines",
+    "description": "Watch GitLab CI and GitHub Actions for multiple profiles from the GNOME top bar.",
     "shell-version": ["48", "49", "50"],
     "settings-schema": "org.gnome.shell.extensions.gitlab-mr-pipelines",
-    "version": 3
+    "version": 4
 }
