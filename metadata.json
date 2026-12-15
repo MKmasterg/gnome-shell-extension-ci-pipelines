@@ -1,0 +1,8 @@
+{
+    "uuid": "gitlab-mr-pipelines@salehmollazadeh",
+    "name": "GitLab MR Pipelines",
+    "description": "Pipeline and job status for your recent GitLab merge requests, including post-merge pipelines on the target branch.",
+    "shell-version": ["48", "49", "50"],
+    "settings-schema": "org.gnome.shell.extensions.gitlab-mr-pipelines",
+    "version": 3
+}

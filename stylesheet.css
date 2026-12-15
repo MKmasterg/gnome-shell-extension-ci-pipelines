@@ -1,0 +1,232 @@
+/*
+ * Status colors: mid shades of the GNOME palette, chosen so the glyphs keep
+ * ≥3:1 contrast on both the dark and the light popup background (the lighter
+ * #33d17a / #f66151 shades washed out on light). Never the only signal —
+ * every status is also spelled out in text.
+ */
+.glp-c-success  { color: #2ec27e; }
+.glp-c-failed   { color: #e01b24; }
+.glp-c-running  { color: #3584e4; }
+.glp-c-pending  { color: #c0bfbc; }
+.glp-c-canceled { color: #e66100; }
+.glp-c-manual   { color: #c061cb; }
+.glp-c-muted    { color: #9a9996; }
+
+/* Durations, counts: tabular digits so columns don't jitter while running */
+.glp-num { font-feature-settings: "tnum"; }
+
+/* ── panel ─────────────────────────────────────────── */
+.glp-panel-count {
+    font-weight: bold;
+    font-feature-settings: "tnum";
+    margin-left: 3px;
+}
+
+/* ── popup frame ───────────────────────────────────── */
+.glp-root {
+    width: 30em;
+}
+
+.glp-header {
+    padding: 6px 6px 10px 12px;
+    spacing: 4px;
+}
+.glp-title {
+    font-weight: bold;
+    font-size: 11.5pt;
+}
+.glp-subtitle {
+    font-size: 9pt;
+    padding-top: 1px;
+}
+.glp-icon-button {
+    padding: 8px;
+    border-radius: 99px;
+}
+.glp-icon-button StIcon {
+    icon-size: 16px;
+}
+
+.glp-scroll {
+    max-height: 34em;
+}
+.glp-body {
+    spacing: 2px;
+}
+
+.glp-section {
+    padding: 10px 12px 4px 12px;
+}
+.glp-section-title,
+.glp-section-count {
+    font-size: 8.5pt;
+    font-weight: bold;
+}
+
+/* ── MR card ───────────────────────────────────────── */
+/* Preserve content-derived minimum heights inside St.ScrollView. Setting
+ * min-height: 0 allows St to allocate only the padding when the list overflows,
+ * making labels overlap and collapsing expanded job rows. */
+.glp-card.popup-menu-item {
+    padding: 7px 10px 7px 10px;
+}
+.glp-card-row {
+    spacing: 8px;
+}
+.glp-card-icon {
+    icon-size: 16px;
+}
+.glp-card-title {
+    font-weight: 600;
+}
+.glp-card-meta {
+    /* align the meta line under the title, past the 16px icon + 8px gap */
+    padding-left: 24px;
+    padding-top: 2px;
+}
+.glp-meta {
+    font-size: 9pt;
+}
+.glp-chevron {
+    icon-size: 12px;
+}
+
+/* GitLab-style mini pipeline graph */
+.glp-stage-strip {
+    spacing: 2px;
+    padding: 0 2px;
+}
+.glp-stage-glyph {
+    icon-size: 12px;
+}
+.glp-stage-more {
+    font-size: 8pt;
+    padding-left: 2px;
+}
+
+/* fold row standing in for stale / already-passed MRs */
+.glp-fold.popup-menu-item {
+    padding: 6px 10px;
+}
+.glp-fold-row {
+    spacing: 8px;
+}
+.glp-fold-chevron {
+    icon-size: 12px;
+    /* centre the 12px chevron in the 16px card-icon column */
+    padding: 0 2px;
+}
+.glp-fold-title {
+    font-size: 9.5pt;
+}
+.glp-fold-mix {
+    spacing: 3px;
+}
+.glp-fold-glyph {
+    icon-size: 12px;
+    margin-left: 6px;
+}
+.glp-fold-count {
+    font-size: 9pt;
+}
+
+/* ── expanded details ──────────────────────────────── */
+.glp-details {
+    margin: 0 0 6px 34px;
+    padding-left: 8px;
+    border-left: 2px solid rgba(154, 153, 150, 0.3);
+    spacing: 2px;
+}
+.glp-detail-line {
+    font-size: 9pt;
+    padding: 2px 0 4px 0;
+}
+.glp-detail-note {
+    font-size: 9pt;
+    font-style: italic;
+    padding: 4px 0;
+}
+
+.glp-actions {
+    spacing: 6px;
+    padding-bottom: 6px;
+}
+.glp-pill {
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 9pt;
+    min-height: 2em;
+}
+.glp-pill-box {
+    spacing: 5px;
+}
+.glp-pill-icon {
+    icon-size: 12px;
+}
+
+.glp-stage {
+    padding: 4px 8px;
+}
+.glp-stage.popup-menu-item {
+    padding: 4px 8px;
+}
+.glp-stage StBoxLayout {
+    spacing: 8px;
+}
+.glp-stage-icon {
+    icon-size: 14px;
+}
+.glp-stage-name {
+    font-weight: bold;
+    font-size: 9.5pt;
+}
+.glp-stage-count {
+    font-size: 9pt;
+}
+
+.glp-job.popup-menu-item {
+    padding: 3px 8px 3px 30px;
+}
+.glp-job StBoxLayout {
+    spacing: 8px;
+}
+.glp-job-icon {
+    icon-size: 14px;
+}
+.glp-job-name,
+.glp-job-duration {
+    font-size: 9.5pt;
+}
+
+/* ── states ────────────────────────────────────────── */
+.glp-placeholder {
+    padding: 28px 24px;
+    spacing: 8px;
+}
+.glp-placeholder-icon {
+    icon-size: 32px;
+}
+.glp-placeholder-title {
+    font-weight: bold;
+}
+.glp-placeholder-body {
+    font-size: 9pt;
+}
+
+.glp-error {
+    margin: 2px 4px 6px 4px;
+    padding: 8px 10px;
+    spacing: 10px;
+    border-radius: 12px;
+    background-color: rgba(224, 27, 36, 0.14);
+}
+.glp-error-icon {
+    icon-size: 16px;
+}
+.glp-error-title {
+    font-weight: bold;
+    font-size: 9.5pt;
+}
+.glp-error-body {
+    font-size: 9pt;
+}

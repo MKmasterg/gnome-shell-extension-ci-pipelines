@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.gitlab-mr-pipelines"
+          path="/org/gnome/shell/extensions/gitlab-mr-pipelines/">
+    <key name="host" type="s">
+      <default>'https://git.divar.cloud'</default>
+      <summary>GitLab base URL</summary>
+      <description>Base URL of the GitLab instance, without a trailing slash.</description>
+    </key>
+    <key name="token" type="s">
+      <default>''</default>
+      <summary>Access token</summary>
+      <description>Personal access token (read_api scope is enough). Works with OAuth tokens too.</description>
+    </key>
+    <key name="poll-interval" type="i">
+      <range min="10" max="3600"/>
+      <default>30</default>
+      <summary>Poll interval in seconds</summary>
+    </key>
+    <key name="merged-window-days" type="i">
+      <range min="0" max="90"/>
+      <default>7</default>
+      <summary>How many days back to keep tracking merged MRs</summary>
+    </key>
+    <key name="stale-after-days" type="i">
+      <range min="0" max="365"/>
+      <default>14</default>
+      <summary>Open MRs not updated for this many days are folded away and ignored by the panel icon (0 = never)</summary>
+    </key>
+    <key name="show-panel-count" type="b">
+      <default>true</default>
+      <summary>Show how many MRs need attention next to the panel icon</summary>
+    </key>
+    <key name="notify-on-failure" type="b">
+      <default>true</default>
+      <summary>Notify when a watched pipeline fails</summary>
+    </key>
+    <key name="notify-on-completion" type="b">
+      <default>true</default>
+      <summary>Notify when a running pipeline finishes and when an MR is merged</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- fill-only geometry: shell symbolic recoloring overrides `fill`, so strokes would turn into blobs -->
+  <path fill="#2e3436" fill-rule="evenodd" d="M4 1.25a2.25 2.25 0 1 1 0 4.5a2.25 2.25 0 0 1 0-4.5zm0 1.25a1 1 0 1 0 0 2a1 1 0 0 0 0-2z"/>
+  <path fill="#2e3436" fill-rule="evenodd" d="M4 10.25a2.25 2.25 0 1 1 0 4.5a2.25 2.25 0 0 1 0-4.5zm0 1.25a1 1 0 1 0 0 2a1 1 0 0 0 0-2z"/>
+  <path fill="#2e3436" fill-rule="evenodd" d="M12 10.25a2.25 2.25 0 1 1 0 4.5a2.25 2.25 0 0 1 0-4.5zm0 1.25a1 1 0 1 0 0 2a1 1 0 0 0 0-2z"/>
+  <path fill="#2e3436" d="M3.375 6.25h1.25v3.5h-1.25z"/>
+  <path fill="#2e3436" d="M8.5 3.875h2.5a1.625 1.625 0 0 1 1.625 1.625v4.25h-1.25V5.5a.375.375 0 0 0-.375-.375H8.5z"/>
+  <path fill="#2e3436" d="M6.25 4.5L9 2.25v4.5z"/>
+</svg>
