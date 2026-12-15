@@ -1,16 +1,4 @@
-/*
- * GitLab MR Pipelines — GNOME Shell extension.
- *
- * Panel indicator showing the aggregate CI status of your recent GitLab
- * merge requests: pipeline status plus per-job detail for open MRs, and the
- * post-merge pipeline on the target branch for recently merged MRs.
- *
- * The popup is built from plain St widgets inside one scroll view rather than
- * nested PopupSubMenuMenuItems: each MR is a two-line card with a mini
- * pipeline graph, and expands in place to stages and jobs. Widgets reuse the
- * shell's `popup-menu-item` / `button` classes so hover and focus follow the
- * active light or dark theme.
- */
+/* GNOME Shell panel and popup for the selected CI profile. */
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -26,6 +14,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import * as C from './lib/common.js';
+import {getActiveProfile, getProfiles} from './lib/profiles.js';
 import {Watcher} from './lib/watcher.js';
 
 const VERTICAL = Clutter.Orientation.VERTICAL;
@@ -78,13 +67,14 @@ function makeStatusIcon(status, cls) {
     });
 }
 
-const GitLabIndicator = GObject.registerClass(
-class GitLabIndicator extends PanelMenu.Button {
-    _init(extension, watcher, settings, mrGicon) {
-        super._init(0.5, 'GitLab MR Pipelines');
+const PipelineIndicator = GObject.registerClass(
+class PipelineIndicator extends PanelMenu.Button {
+    _init(extension, settings, mrGicon) {
+        super._init(0.5, 'CI Pipelines');
 
         this._extension = extension;
-        this._watcher = watcher;
+        this._profile = null;
+        this._tabs = new Map();
         this._settings = settings;
         this._mrGicon = mrGicon;
         this._data = null;
@@ -112,6 +102,60 @@ class GitLabIndicator extends PanelMenu.Button {
 
         this._renderPanel();
         this._renderBody();
+    }
+
+    setProfiles(profiles, activeId) {
+        const tabLabels = profiles.map(({id, name, provider}) => [id, name, provider]);
+        const signature = JSON.stringify(tabLabels);
+        if (signature !== this._tabSignature) {
+            this._tabSignature = signature;
+            this._tabList.destroy_all_children();
+            this._tabs.clear();
+            for (const [id, name, provider] of tabLabels) {
+                const providerName = provider === 'github' ? 'GitHub' : 'GitLab';
+                const label = new St.Label({text: C.truncate(name, 24), y_align: CENTER});
+                label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+                const button = new St.Button({
+                    style_class: 'button glp-profile-tab',
+                    child: label,
+                    accessible_name: `${name}, ${providerName}`,
+                    can_focus: true,
+                });
+                button.connect('clicked', () => this._extension.selectProfile(id));
+                button.connect('key-focus-in', () => this._revealTab(button));
+                this._tabList.add_child(button);
+                this._tabs.set(id, button);
+            }
+        }
+
+        for (const [id, button] of this._tabs)
+            button.checked = id === activeId;
+        this._tabScroll.visible = profiles.length > 0;
+    }
+
+    setProfile(profile, data) {
+        this._profile = profile;
+        this._expanded.clear();
+        this._expandedStages.clear();
+        this._openFolds.clear();
+        this._scroll.vadjustment.value = 0;
+        this._refreshButton.reactive = profile !== null;
+        this._refreshButton.can_focus = profile !== null;
+        this._title.text = profile === null ? 'CI Pipelines'
+            : profile.provider === 'github' ? 'Pull requests' : 'Merge requests';
+        this.update(data);
+        const tab = this._tabs.get(profile?.id);
+        if (tab && this.menu.isOpen)
+            this._revealTab(tab);
+    }
+
+    _revealTab(button) {
+        const adjustment = this._tabScroll.hadjustment;
+        const {x1, x2} = button.get_allocation_box();
+        if (x1 < adjustment.value)
+            adjustment.value = x1;
+        else if (x2 > adjustment.value + adjustment.page_size)
+            adjustment.value = x2 - adjustment.page_size;
     }
 
     update(data) {
@@ -158,7 +202,7 @@ class GitLabIndicator extends PanelMenu.Button {
             count = C.countByState(this._live())[state];
         this._panelCount.text = String(count);
         this._panelCount.visible = count > 0 && this._settings.get_boolean('show-panel-count');
-        this.accessible_name = `GitLab MR pipelines: ${state}${count > 0 ? `, ${count}` : ''}`;
+        this.accessible_name = `${this._profile?.name ?? 'CI Pipelines'}: ${state}${count > 0 ? `, ${count}` : ''}`;
     }
 
     // ── popup skeleton (built once) ────────────────────────────────────
@@ -172,20 +216,35 @@ class GitLabIndicator extends PanelMenu.Button {
 
         const header = new St.BoxLayout({style_class: 'glp-header'});
         const titles = new St.BoxLayout({orientation: VERTICAL, x_expand: true, y_align: CENTER});
-        titles.add_child(makeLabel('Merge requests', {cls: 'glp-title'}));
+        this._title = makeLabel('CI Pipelines', {cls: 'glp-title'});
+        titles.add_child(this._title);
         this._subtitle = makeLabel('', {cls: 'glp-subtitle', dim: true});
         titles.add_child(this._subtitle);
         header.add_child(titles);
-        header.add_child(this._iconButton('view-refresh-symbolic', 'Refresh now', () => {
+        this._refreshButton = this._iconButton('view-refresh-symbolic', 'Refresh now', () => {
             this._refreshing = true;
             this._renderSubtitle();
-            this._watcher.refreshNow();
-        }));
+            this._extension.refreshProfile();
+        });
+        this._refreshButton.reactive = false;
+        this._refreshButton.can_focus = false;
+        header.add_child(this._refreshButton);
         header.add_child(this._iconButton('emblem-system-symbolic', 'Settings', () => {
             this.menu.close();
             this._extension.openPreferences();
         }));
         root.add_child(header);
+
+        this._tabScroll = new St.ScrollView({
+            style_class: 'glp-profile-scroll',
+            hscrollbar_policy: St.PolicyType.AUTOMATIC,
+            vscrollbar_policy: St.PolicyType.NEVER,
+            overlay_scrollbars: false,
+            visible: false,
+        });
+        this._tabList = new St.BoxLayout({style_class: 'glp-profile-tabs'});
+        this._tabScroll.set_child(this._tabList);
+        root.add_child(this._tabScroll);
 
         this._scroll = new St.ScrollView({
             style_class: 'glp-scroll vfade',
@@ -204,6 +263,9 @@ class GitLabIndicator extends PanelMenu.Button {
         this._stopTicker();
         if (!open)
             return;
+        const selected = this._tabs.get(this._profile?.id);
+        if (selected)
+            this._revealTab(selected);
         // relative times and running durations go stale while closed
         this._renderSubtitle();
         this._renderBody();
@@ -225,6 +287,8 @@ class GitLabIndicator extends PanelMenu.Button {
         let text;
         if (this._refreshing) {
             text = 'Refreshing…';
+        } else if (this._profile === null) {
+            text = 'Add a profile to get started';
         } else if (d === null) {
             text = 'Loading…';
         } else if (!d.configured) {
@@ -254,15 +318,12 @@ class GitLabIndicator extends PanelMenu.Button {
         this._body.destroy_all_children();
 
         const d = this._data;
-        if (d === null) {
-            this._body.add_child(this._placeholder('content-loading-symbolic', 'Loading merge requests…'));
-            return;
-        }
-
-        if (!d.configured) {
-            const ph = this._placeholder('dialog-password-symbolic', 'Connect to GitLab',
-                'Add "machine <host> login <user> password <token>" to ~/.netrc, ' +
-                'or paste a token in Settings.');
+        if (this._profile === null || d?.configured === false) {
+            const ph = this._placeholder('dialog-password-symbolic',
+                this._profile === null ? 'No profiles' : 'Profile not connected',
+                this._profile === null
+                    ? 'Add a GitLab or GitHub profile in Settings.'
+                    : 'Set up a token or a matching ~/.netrc entry in Settings.');
             const btn = this._pillButton('Open Settings', 'emblem-system-symbolic', () => {
                 this.menu.close();
                 this._extension.openPreferences();
@@ -270,6 +331,11 @@ class GitLabIndicator extends PanelMenu.Button {
             btn.x_align = CENTER;
             ph.add_child(btn);
             this._body.add_child(ph);
+            return;
+        }
+
+        if (d === null) {
+            this._body.add_child(this._placeholder('content-loading-symbolic', 'Loading requests…'));
             return;
         }
 
@@ -300,9 +366,10 @@ class GitLabIndicator extends PanelMenu.Button {
             if (mergedDone.length > 0)
                 this._body.add_child(this._fold('merged-done', 'Passed on target branch', mergedDone, now));
         }
-        if (open.length + stale.length + merged.length === 0) {
+        if (open.length + stale.length + merged.length === 0 && d.error === null) {
+            const requestType = this._profile.provider === 'github' ? 'pull' : 'merge';
             this._body.add_child(this._placeholder('object-select-symbolic', 'All quiet',
-                'No open or recently merged merge requests.'));
+                `No open or recently merged ${requestType} requests.`));
         }
 
         // keep the reader's place across the periodic rebuild
@@ -318,7 +385,7 @@ class GitLabIndicator extends PanelMenu.Button {
             style_class: 'popup-menu-item glp-fold',
             can_focus: true,
             x_expand: true,
-            accessible_name: `${title}, ${entries.length} merge requests`,
+            accessible_name: `${title}, ${entries.length} requests`,
         });
         const row = new St.BoxLayout({x_expand: true, style_class: 'glp-fold-row'});
         const chevron = new St.Icon({
@@ -392,7 +459,7 @@ class GitLabIndicator extends PanelMenu.Button {
             style_class: 'popup-menu-item glp-card',
             can_focus: true,
             x_expand: true,
-            accessible_name: `!${entry.iid} ${entry.title}, ${meta.label}`,
+            accessible_name: `${entry.requestRef} ${entry.title}, ${meta.label}`,
         });
         const grid = new St.BoxLayout({orientation: VERTICAL, x_expand: true});
 
@@ -448,12 +515,14 @@ class GitLabIndicator extends PanelMenu.Button {
     // Second card line: where it lives + what it needs from you, in words
     // (the status colour is never the only signal).
     _metaText(entry, status, stages, now) {
-        const parts = [`${C.shortProject(entry.project)} !${entry.iid}`];
+        const parts = [`${C.shortProject(entry.project)} ${entry.requestRef}`];
         if (entry.kind === 'merged')
             parts[0] += ` → ${entry.targetBranch}`;
 
         const jobs = entry.jobs ?? [];
-        if (status === 'failed') {
+        if (entry.lookupError !== null && entry.pipeline === null) {
+            parts.push('workflow lookup failed');
+        } else if (status === 'failed') {
             const failed = jobs.filter(j => C.jobStatus(j) === 'failed');
             parts.push(failed.length > 0
                 ? `failed: ${failed[0].name}${failed.length > 1 ? ` +${failed.length - 1}` : ''}`
@@ -498,15 +567,16 @@ class GitLabIndicator extends PanelMenu.Button {
         const branches = entry.kind === 'open'
             ? `${entry.sourceBranch} → ${entry.targetBranch}`
             : `${entry.targetBranch} pipeline for the merge commit`;
+        const github = this._profile.provider === 'github';
         box.add_child(makeLabel(
-            p !== null ? `${branches} · pipeline #${p.id}` : branches,
+            p !== null && !github ? `${branches} · pipeline #${p.id}` : branches,
             {cls: 'glp-detail-line', dim: true}));
 
         const actions = new St.BoxLayout({style_class: 'glp-actions'});
-        actions.add_child(this._pillButton('Merge request', 'send-to-symbolic',
+        actions.add_child(this._pillButton(github ? 'Pull request' : 'Merge request', 'send-to-symbolic',
             () => this._open(entry.webUrl)));
         if (p !== null) {
-            actions.add_child(this._pillButton('Pipeline', 'send-to-symbolic',
+            actions.add_child(this._pillButton(github ? 'Actions' : 'Pipeline', 'send-to-symbolic',
                 () => this._open(p.web_url)));
         }
         if (entry.kind === 'open') {
@@ -517,6 +587,11 @@ class GitLabIndicator extends PanelMenu.Button {
             actions.add_child(copy);
         }
         box.add_child(actions);
+        if (entry.lookupError !== null) {
+            box.add_child(makeLabel(entry.lookupError, {cls: 'glp-detail-note', dim: true, wrap: true}));
+            if (p === null || stages.length === 0)
+                return;
+        }
 
         if (p === null) {
             const text = entry.kind === 'merged'
@@ -671,31 +746,80 @@ class GitLabIndicator extends PanelMenu.Button {
     }
 });
 
-export default class GitLabMrPipelinesExtension extends Extension {
+export default class PipelinesExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._mrGicon = Gio.FileIcon.new(
             Gio.File.new_for_path(`${this.path}/icons/glp-merge-request-symbolic.svg`));
         this._source = null;
 
-        this._watcher = new Watcher(this._settings);
-        this._watcher.onUpdate = data => this._indicator?.update(data);
-        this._watcher.onNotify = (title, body, url) => this._notify(title, body, url);
-
-        this._indicator = new GitLabIndicator(this, this._watcher, this._settings, this._mrGicon);
+        this._profileSlots = new Map();
+        this._activeSlot = null;
+        this._indicator = new PipelineIndicator(this, this._settings, this._mrGicon);
         Main.panel.addToStatusArea('gitlab-mr-pipelines', this._indicator);
 
         this._settingsChangedId = this._settings.connect('changed', (_s, key) => {
-            if (key === 'show-panel-count')
-                this._indicator?._renderPanel();
-            else if (key === 'stale-after-days')
-                this._watcher.refreshNow();  // re-buckets entries right away
-            else
-                this._watcher.reconfigure();
+            if (['profiles', 'active-profile', 'host', 'token'].includes(key))
+                this._syncProfiles();
+            else if (key === 'show-panel-count')
+                this._indicator._renderPanel();
+            else if (['stale-after-days', 'merged-window-days', 'poll-interval'].includes(key))
+                this.refreshProfile();
         });
-        this._watcher.start();
+        this._syncProfiles();
 
         console.log('[gitlab-mr-pipelines] enabled');
+    }
+
+    selectProfile(id) {
+        if (this._activeSlot?.profile.id !== id)
+            this._settings.set_string('active-profile', id);
+    }
+
+    refreshProfile() {
+        this._activeSlot?.watcher.refreshNow();
+    }
+
+    _syncProfiles() {
+        const profiles = getProfiles(this._settings);
+        const active = getActiveProfile(this._settings, profiles);
+        const previous = this._activeSlot;
+        const slots = new Map();
+        for (const profile of profiles) {
+            const old = this._profileSlots.get(profile.id);
+            const identity = JSON.stringify([
+                profile.provider, profile.host, profile.username, profile.credential, profile.token,
+            ]);
+            if (old?.identity === identity) {
+                old.profile = profile;
+                slots.set(profile.id, old);
+                continue;
+            }
+
+            const watcher = new Watcher(this._settings, profile);
+            const slot = {profile, identity, watcher};
+            watcher.onUpdate = data => {
+                if (this._activeSlot === slot)
+                    this._indicator.update(data);
+            };
+            watcher.onNotify = (title, body, url) => {
+                if (this._activeSlot === slot)
+                    this._notify(title, `${slot.profile.name} · ${body}`, url);
+            };
+            slots.set(profile.id, slot);
+        }
+
+        this._activeSlot = slots.get(active?.id) ?? null;
+        this._profileSlots = slots;
+        this._indicator.setProfiles(profiles, active?.id);
+        if (previous !== this._activeSlot) {
+            previous?.watcher.stop();
+            this._indicator.setProfile(active, this._activeSlot?.watcher.data ?? null);
+            this._activeSlot?.watcher.start();
+        } else if (active !== null) {
+            this._indicator._profile = active;
+            this._indicator._renderPanel();
+        }
     }
 
     // Own notification source so a click opens the MR / failing job, instead
@@ -704,7 +828,7 @@ export default class GitLabMrPipelinesExtension extends Extension {
         try {
             if (this._source === null) {
                 this._source = new MessageTray.Source({
-                    title: 'GitLab MR Pipelines',
+                    title: 'CI Pipelines',
                     icon: this._mrGicon,
                 });
                 this._source.connect('destroy', () => {
@@ -729,8 +853,9 @@ export default class GitLabMrPipelinesExtension extends Extension {
             this._settings.disconnect(this._settingsChangedId);
             this._settingsChangedId = 0;
         }
-        this._watcher?.stop();
-        this._watcher = null;
+        this._activeSlot?.watcher.stop();
+        this._activeSlot = null;
+        this._profileSlots.clear();
         this._indicator?.destroy();
         this._indicator = null;
         this._source?.destroy();
